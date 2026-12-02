@@ -84,8 +84,10 @@ jobs:
           gh release download --pattern "*.exe" --dir anterior
           ANTERIOR=$(ls anterior/*.exe | head -1)
           echo "versao anterior: $ANTERIOR"
-          # mesma versao do codigo publicada de novo (envio repetido/atrasado): nao ha O QUE MUDOU para mostrar
-          if [ "$(gh api repos/${{ github.repository }}/releases/latest --jq .target_commitish)" = "$GITHUB_SHA" ]; then export ENSAIO_SEM_NOVIDADES=1; fi
+          # O QUE MUDOU so aparece se houve mudanca para a loja (commit feat:/fix:/perf:) desde a versao
+          # anterior; envio repetido ou so de bastidor (ci:, docs:...) nao tem o que mostrar
+          ANTERIOR_SHA=$(gh api repos/${{ github.repository }}/releases/latest --jq .target_commitish)
+          if ! git log --no-merges --format=%s "${ANTERIOR_SHA}..${GITHUB_SHA}" | grep -Eiq '^(feat|fix|perf)(\(|!|:)'; then export ENSAIO_SEM_NOVIDADES=1; fi
           node desktop/ensaio-atualizacao-tela.js "$(cygpath -w "$ANTERIOR")" "$(cygpath -w "release/Contas a Pagar - Chaveiro Universal - Instalador ${VERSAO}.exe")" "$VERSAO"
 
       - name: Guardar as fotos do ensaio do ATUALIZAR
