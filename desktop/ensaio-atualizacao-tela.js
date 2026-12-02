@@ -294,7 +294,9 @@ async function principal() {
   teste("Rodape do Menu mostra a versao nova", rodapeNovo.includes(versaoNova), rodapeNovo);
   // O QUE MUDOU: quem ja usava o sistema ve o pop-up com as mudancas; ENTENDI fecha
   const novidades = await ate(() => noJs("Boolean(document.body.dataset.novidades) && Boolean(document.querySelector('[data-dialogo-lista] li'))"), 30000);
-  teste("Pop-up O QUE MUDOU aparece depois da atualizacao", novidades);
+  // ENSAIO_SEM_NOVIDADES: a versao anterior e do MESMO codigo (envio repetido): nada mudou, o pop-up nao aparece mesmo
+  if (process.env.ENSAIO_SEM_NOVIDADES) console.log("[INFO]   mesma versao do codigo publicada de novo: O QUE MUDOU nao se aplica");
+  else teste("Pop-up O QUE MUDOU aparece depois da atualizacao", novidades);
   await foto("5a-o-que-mudou.png");
   if (novidades) {
     await pagina().click('[data-dialogo-acao="confirmar"]');
