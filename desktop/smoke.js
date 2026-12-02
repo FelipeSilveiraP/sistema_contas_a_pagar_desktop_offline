@@ -1363,6 +1363,15 @@ async function executar() {
   await esperarTela("inserir-conta");
   await prepararPagina();
   await esperarPredicado(`document.body.dataset.listasCarregadas === 'true'`, 10000);
+  // NOME DA EMPRESA: comecar a digitar ja sugere a empresa cadastrada (pedido 2026-12-02)
+  await js(`(() => { const c = document.getElementById('company_name'); c.focus(); c.value = 'ic emp'; c.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  const sugestoes = await js(`[...document.querySelectorAll('#company_name-lista li')].map((l) => l.textContent)`);
+  teste("Inserir Conta: digitar parte do nome sugere a empresa cadastrada", sugestoes.some((t) => t.toUpperCase() === `IC EMPRESA ${sufixoIc}`), JSON.stringify(sugestoes));
+  await js(`(() => { const li = [...document.querySelectorAll('#company_name-lista li')].find((l) => l.textContent.toUpperCase() === 'IC EMPRESA ${sufixoIc}');
+    li.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); return true; })()`);
+  teste("Inserir Conta: escolher a empresa marca a EMPRESA EMISSORA", await js(`document.getElementById('company_name').value.toUpperCase() === 'IC EMPRESA ${sufixoIc}' && document.getElementById('issuer_company').value === '${empresaIc.body.id}'`),
+    await js(`document.getElementById('company_name').value + ' | ' + document.getElementById('issuer_company').value`));
+  await js("document.getElementById('issuer_company').value = ''");
   await js(`(() => {
     document.getElementById('due_date').value = '28/12/2026';
     document.getElementById('company_name').value = 'IC EMPRESA ${sufixoIc}';

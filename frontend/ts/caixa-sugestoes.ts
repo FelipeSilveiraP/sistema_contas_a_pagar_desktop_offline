@@ -11,7 +11,8 @@ function normalizar(texto: string): string {
 function converter(campo: HTMLInputElement): void {
   const fonte = document.getElementById(campo.getAttribute("list") ?? "");
   if (!(fonte instanceof HTMLDataListElement)) return;
-  const opcoes = [...fonte.options].map((o) => o.value).filter(Boolean);
+  // le a lista A CADA abertura: as opcoes podem chegar depois (ex.: empresas carregadas da API)
+  const opcoesAgora = (): string[] => [...fonte.options].map((o) => o.value).filter(Boolean);
   campo.removeAttribute("list");
   campo.classList.add("caixa-busca__campo");
   campo.setAttribute("role", "combobox");
@@ -57,6 +58,7 @@ function converter(campo: HTMLInputElement): void {
   };
   const desenhar = (): void => {
     const digitado = normalizar(campo.value);
+    const opcoes = opcoesAgora();
     // texto igual a uma opcao (ja escolhida): mostra todas para poder trocar
     const exata = opcoes.some((o) => normalizar(o) === digitado);
     visiveis = !digitado || exata ? opcoes : opcoes.filter((o) => normalizar(o).includes(digitado));

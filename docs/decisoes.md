@@ -296,3 +296,7 @@ A ordem de autoridade das fontes é: **design** = Stitch (`docs/stitch/`), **req
 
 ## 2026-11-26 — Faixa MENSAGENS URGENTES: amarela, ou VERMELHA com conta atrasada
 - Antes ficava rosa com conta atrasada. Pedido do usuário: sem atraso = amarela; com conta atrasada = vermelha (#ba1a1a, letras brancas), nunca rosa.
+
+## 2026-12-02 — Inserir Conta: NOME DA EMPRESA sugere as empresas ao digitar
+- O campo vira caixa de digitar ou escolher (`list="lista-empresas"`): empresas cadastradas + nomes que já tiveram conta, em ordem alfabética; filtra pelo que se digita. Escolher uma empresa CADASTRADA já marca a EMPRESA EMISSORA da etapa 2 (se ainda vazia).
+- `caixa-sugestoes.ts` passa a ler as opções a cada abertura (antes lia só ao montar a tela, e o que chegava da API depois — empresas, categorias já usadas — não aparecia).

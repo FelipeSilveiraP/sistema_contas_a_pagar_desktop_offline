@@ -351,6 +351,22 @@ async function carregarEmissoras(): Promise<void> {
     const contasExistentes = await listarContas(cfg);
     await preencherSelectPagadores(el<HTMLSelectElement>("payer_responsible"), "Selecione o pagador...");
     preencherSugestoes("lista-categorias", contasExistentes.map((c) => c.categoria ?? ""));
+    // NOME DA EMPRESA: digitar ja sugere as empresas cadastradas e as que ja tiveram conta
+    // (pedido do usuario, 2026-12-02: antes tinha de escrever o nome inteiro toda vez)
+    preencherSugestoes("lista-empresas", [
+      ...empresas.map((e) => e.razaoSocial),
+      ...contasExistentes.map((c) => c.nomeEmpresa),
+    ].sort((a, b) => a.localeCompare(b, "pt-BR")));
+    // escolheu uma empresa cadastrada: a EMPRESA EMISSORA (etapa 2) ja vem marcada
+    el<HTMLInputElement>("company_name").addEventListener("change", () => {
+      const nome = el<HTMLInputElement>("company_name").value.trim().toLowerCase();
+      const empresa = empresas.find((e) => e.razaoSocial.trim().toLowerCase() === nome);
+      const emissora = el<HTMLSelectElement>("issuer_company");
+      if (empresa && !emissora.value) {
+        emissora.value = String(empresa.id);
+        emissora.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
     const sel = el<HTMLSelectElement>("issuer_company");
     for (const empresa of empresas) {
       const opcao = document.createElement("option");

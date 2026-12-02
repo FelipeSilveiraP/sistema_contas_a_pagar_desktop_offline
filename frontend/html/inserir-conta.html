@@ -71,7 +71,8 @@
 <label class="text-xs sm:text-sm font-bold uppercase tracking-wide flex justify-between items-center text-[#1c1b1b]" for="company_name">
 <span>NOME DA EMPRESA <strong class="text-[#ba1a1a]">*</strong></span>
 </label>
-<input class="w-full bg-white border-2 border-[#1c1b1b] px-3.5 py-2.5 text-sm sm:text-base font-headline font-semibold text-[#1c1b1b] placeholder:text-[#a09c89] shadow-[3px_3px_0px_0px_#1c1b1b] focus:outline-none focus:bg-[#fffde6] focus:shadow-[4px_4px_0px_0px_#FFE600] transition-all" id="company_name" name="company_name" placeholder="Ex: Enel Distribuição, Silca do Brasil, Gold Chaves..." type="text" maxlength="120" autocomplete="off">
+<input class="w-full bg-white border-2 border-[#1c1b1b] px-3.5 py-2.5 text-sm sm:text-base font-headline font-semibold text-[#1c1b1b] placeholder:text-[#a09c89] shadow-[3px_3px_0px_0px_#1c1b1b] focus:outline-none focus:bg-[#fffde6] focus:shadow-[4px_4px_0px_0px_#FFE600] transition-all" id="company_name" name="company_name" list="lista-empresas" placeholder="Digite ou escolha: Enel, Silca, Gold Chaves..." type="text" maxlength="120" autocomplete="off">
+<datalist id="lista-empresas"></datalist>
 <p class="campo-erro hidden font-headline text-xs font-bold text-[#ba1a1a]" data-erro-campo="nomeEmpresa"></p>
 </div>
 
