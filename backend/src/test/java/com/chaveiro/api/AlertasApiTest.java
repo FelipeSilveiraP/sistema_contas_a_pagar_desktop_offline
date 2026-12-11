@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Alertas do Menu ("Mensagens do dia") — regra do VBA VerificarVencimentosAoAbrir:
- * atrasadas de 1 a 15 dias, a vencer de hoje ate 10 dias, recados vigentes hoje.
+ * TODAS as atrasadas nao pagas (sem limite de dias, desde 2026-12-11), a vencer de hoje ate 10 dias, recados vigentes hoje.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -57,6 +57,7 @@ class AlertasApiTest {
         long idEmpresa = empresas.cadastrar(new Empresa(null, null, "Empresa Alertas " + s, null, null, null, List.of())).id();
         conta(idEmpresa, "ATRASADA 3 DIAS " + s, -3, true);
         conta(idEmpresa, "ATRASADA 16 DIAS " + s, -16, false);
+        conta(idEmpresa, "ATRASADA 90 DIAS " + s, -90, false);
         conta(idEmpresa, "VENCE HOJE " + s, 0, false);
         conta(idEmpresa, "VENCE EM 10 " + s, 10, false);
         conta(idEmpresa, "VENCE EM 11 " + s, 11, false);
@@ -67,7 +68,9 @@ class AlertasApiTest {
                 .andExpect(jsonPath("$.atrasados[?(@.nomeEmpresa == 'ATRASADA 3 DIAS " + s + "')].dias").value(contains(-3)))
                 .andExpect(jsonPath("$.atrasados[?(@.nomeEmpresa == 'ATRASADA 3 DIAS " + s + "')].boletoNaPasta").value(contains(true)))
                 .andExpect(jsonPath("$.atrasados[?(@.nomeEmpresa == 'ATRASADA 3 DIAS " + s + "')].pagadorResponsavel").value(contains("BALCÃO 01")))
-                .andExpect(jsonPath("$.atrasados[?(@.nomeEmpresa == 'ATRASADA 16 DIAS " + s + "')]").value(empty()))
+                // caso da loja (2026-12-11): conta de 25/11 nao paga sumia do aviso no 16o dia
+                .andExpect(jsonPath("$.atrasados[?(@.nomeEmpresa == 'ATRASADA 16 DIAS " + s + "')].dias").value(contains(-16)))
+                .andExpect(jsonPath("$.atrasados[?(@.nomeEmpresa == 'ATRASADA 90 DIAS " + s + "')].dias").value(contains(-90)))
                 .andExpect(jsonPath("$.aVencer[*].nomeEmpresa").value(hasItem("VENCE HOJE " + s)))
                 .andExpect(jsonPath("$.aVencer[*].nomeEmpresa").value(hasItem("VENCE EM 10 " + s)))
                 .andExpect(jsonPath("$.aVencer[?(@.nomeEmpresa == 'VENCE EM 11 " + s + "')]").value(empty()));

@@ -17,7 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Agregacoes para o painel de Graficos (dados reais do SQLite) e alertas de
- * vencimento do Menu (regra legada: atrasados de -15 a -1 dias; a vencer de 0 a 10).
+ * vencimento do Menu: TODAS as atrasadas ainda nao pagas (antes so ate 15 dias, regra do VBA:
+ * em 2026-12-11 uma conta de 25/11 sumiu do aviso no 16o dia sem ter sido paga) e a vencer de 0 a 10.
  */
 @RestController
 @RequestMapping("/api")
@@ -123,7 +124,7 @@ public class DashboardController {
             int dias = (int) java.time.temporal.ChronoUnit.DAYS.between(hoje, conta.vencimento());
             Alerta alerta = new Alerta(conta.id(), conta.nomeEmpresa(), conta.vencimento(), conta.valor(), dias,
                     conta.boletoNaPasta(), conta.pagadorResponsavel());
-            if (dias >= -15 && dias < 0) {
+            if (dias < 0) { // atrasada e PENDENTE: aparece ate ser paga, sem limite de dias
                 atrasados.add(alerta);
             } else if (dias >= 0 && dias <= 10) {
                 aVencer.add(alerta);

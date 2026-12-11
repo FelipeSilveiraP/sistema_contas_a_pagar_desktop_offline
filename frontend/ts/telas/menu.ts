@@ -67,7 +67,7 @@ function registrarAtalhos(): void {
 }
 
 // ===== "Mensagens do dia": alertas reais (regra do VBA VerificarVencimentosAoAbrir) =====
-// atrasadas de 1 a 15 dias + a vencer de hoje ate 10 dias + recados vigentes hoje.
+// TODAS as atrasadas nao pagas + a vencer de hoje ate 10 dias + recados vigentes hoje.
 // os 5 botoes sao o mais importante do Menu: o painel mostra so as 2 contas mais
 // urgentes (atrasadas primeiro, depois as que vencem antes); o resto fica no EXPANDIR
 const MAX_LINHAS = 2;

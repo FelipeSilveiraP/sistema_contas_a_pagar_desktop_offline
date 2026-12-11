@@ -300,3 +300,6 @@ A ordem de autoridade das fontes é: **design** = Stitch (`docs/stitch/`), **req
 ## 2026-12-02 — Inserir Conta: NOME DA EMPRESA sugere as empresas ao digitar
 - O campo vira caixa de digitar ou escolher (`list="lista-empresas"`): empresas cadastradas + nomes que já tiveram conta, em ordem alfabética; filtra pelo que se digita. Escolher uma empresa CADASTRADA já marca a EMPRESA EMISSORA da etapa 2 (se ainda vazia).
 - `caixa-sugestoes.ts` passa a ler as opções a cada abertura (antes lia só ao montar a tela, e o que chegava da API depois — empresas, categorias já usadas — não aparecia).
+
+## 2026-12-11 — Aviso do Menu mostra TODAS as contas atrasadas não pagas
+- Regra do VBA mostrava só atrasadas de 1 a 15 dias: uma conta de 25/11 não paga sumiu do aviso em 11/12. Agora toda conta PENDENTE vencida aparece (atrasada primeiro) até ser paga; a vencer continua de hoje até 10 dias (`DashboardController.alertas`).
