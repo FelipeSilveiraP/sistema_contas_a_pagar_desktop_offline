@@ -2,6 +2,8 @@ package com.chaveiro.api;
 
 import com.chaveiro.model.Conta;
 import com.chaveiro.service.AvisoService;
+import com.chaveiro.service.PagamentoService;
+import com.chaveiro.model.Pagamento;
 import com.chaveiro.service.ContaService;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -36,7 +38,9 @@ public class DashboardController {
             List<MesTotal> porMes,
             int quantidadePagas,
             int quantidadePendentes,
-            List<FornecedorTotal> maioresFornecedores
+            List<FornecedorTotal> maioresFornecedores,
+            /** as contas que formam o TOTAL EM ATRASO (para conferir na tela), mais antigas primeiro */
+            List<Alerta> atrasadas
     ) {}
     /** Conta pendente na janela de alerta do VBA (VerificarVencimentosAoAbrir). */
     public record Alerta(long id, String nomeEmpresa, LocalDate vencimento,
@@ -49,10 +53,12 @@ public class DashboardController {
 
     private final ContaService contas;
     private final AvisoService avisos;
+    private final PagamentoService pagamentos;
 
-    public DashboardController(ContaService contas, AvisoService avisos) {
+    public DashboardController(ContaService contas, AvisoService avisos, PagamentoService pagamentos) {
         this.contas = contas;
         this.avisos = avisos;
+        this.pagamentos = pagamentos;
     }
 
     @GetMapping("/dashboard/resumo")
@@ -71,6 +77,20 @@ public class DashboardController {
         Map<String, long[]> porFornecedor = new LinkedHashMap<>();   // [total, quantidade]
         int quantidadePagas = 0;
         int quantidadePendentes = 0;
+        List<Alerta> atrasadas = new ArrayList<>();
+
+        // PAGO = o que saiu do caixa de verdade (pedido do usuario, 2026-12-16): o VALOR PAGO de cada
+        // pagamento (com juros/desconto), no mes da DATA DO PAGAMENTO. Assim bate com a tela PAGOS.
+        // (antes era o valor do boleto das contas pagas com VENCIMENTO no periodo: dava outro total)
+        for (Pagamento p : pagamentos.listar()) {
+            if (p.dataPagamento() == null || p.dataPagamento().isBefore(inicio) || p.dataPagamento().isAfter(fim)) {
+                continue;
+            }
+            long valor = p.valorPago().movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValue();
+            pago += valor;
+            porMes.computeIfAbsent(p.dataPagamento().toString().substring(0, 7), m -> new long[2])[0] += valor;
+            quantidadePagas++;
+        }
 
         for (Conta conta : contas.listar(null)) {
             boolean noPeriodo = !conta.vencimento().isBefore(inicio) && !conta.vencimento().isAfter(fim);
@@ -82,16 +102,15 @@ public class DashboardController {
             long[] doFornecedor = porFornecedor.computeIfAbsent(conta.nomeEmpresa().trim().toUpperCase(), n -> new long[2]);
             doFornecedor[0] += centavos(conta);
             doFornecedor[1]++;
-            if ("PAGO".equals(conta.status())) {
-                pago += centavos(conta);
-                doMes[0] += centavos(conta);
-                quantidadePagas++;
-            } else if ("PENDENTE".equals(conta.status())) {
+            if ("PENDENTE".equals(conta.status())) {
                 pendente += centavos(conta);
                 doMes[1] += centavos(conta);
                 quantidadePendentes++;
                 if (conta.vencimento().isBefore(hoje)) {
                     vencidas += centavos(conta);
+                    atrasadas.add(new Alerta(conta.id(), conta.nomeEmpresa(), conta.vencimento(), conta.valor(),
+                            (int) java.time.temporal.ChronoUnit.DAYS.between(hoje, conta.vencimento()),
+                            conta.boletoNaPasta(), conta.pagadorResponsavel()));
                 } else {
                     aVencer += centavos(conta);
                 }
@@ -111,8 +130,9 @@ public class DashboardController {
         porFornecedor.forEach((nome, totais) -> fornecedores.add(new FornecedorTotal(nome, totais[0], (int) totais[1])));
         fornecedores.sort(Comparator.comparingLong(FornecedorTotal::totalCentavos).reversed());
 
+        atrasadas.sort(Comparator.comparing(Alerta::vencimento));
         return new Resumo(pago, pendente, vencidas, aVencer, categorias, meses,
-                quantidadePagas, quantidadePendentes, fornecedores.stream().limit(5).toList());
+                quantidadePagas, quantidadePendentes, fornecedores.stream().limit(5).toList(), atrasadas);
     }
 
     @GetMapping("/contas/alertas")

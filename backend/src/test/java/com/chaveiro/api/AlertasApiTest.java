@@ -45,6 +45,9 @@ class AlertasApiTest {
     @Autowired
     private AvisoService avisos;
 
+    @Autowired
+    private com.chaveiro.service.PagamentoService pagamentos;
+
     private void conta(long idEmpresa, String nome, int diasAteVencimento, boolean naPasta) {
         contas.cadastrar(new Conta(null, nome, idEmpresa, null, "Balcão 01", "PJ", "boleto", "Aluguel",
                 null, new BigDecimal("150.75"), LocalDate.now().plusDays(diasAteVencimento), naPasta, null, true, null, null),
@@ -111,5 +114,39 @@ class AlertasApiTest {
                 .andExpect(jsonPath("$.avisosHoje[*].titulo").value(hasItem("VIGENTE " + s)))
                 .andExpect(jsonPath("$.avisosHoje[?(@.titulo == 'VIGENTE " + s + "')].mensagem").value(contains("CONFERIR O CAIXA")))
                 .andExpect(jsonPath("$.avisosHoje[?(@.titulo == 'EXPIRADO " + s + "')]").value(empty()));
+    }
+
+    /**
+     * Pedido do usuario (2026-12-16): o TOTAL PAGO do Graficos tem de bater com a tela PAGOS
+     * (valor pago de verdade, no mes do pagamento) e o TOTAL EM ATRASO mostra quais contas sao.
+     */
+    @Test
+    void resumoUsaOValorPagoNaDataDoPagamentoEListaAsAtrasadas() throws Exception {
+        String s = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        long idEmpresa = empresas.cadastrar(new Empresa(null, null, "Empresa Pagos " + s, null, null, null, List.of())).id();
+        java.util.function.BiFunction<String, LocalDate, Long> nova = (nome, venc) -> contas.cadastrar(new Conta(null, nome, idEmpresa,
+                null, "Balcão 01", "PJ", "boleto", "Aluguel", null, new BigDecimal("100.00"), venc, false, null, true, null, null),
+                null, true).id();
+        // boleto de R$ 100 pago com juros: R$ 110 (a tela PAGOS soma 110)
+        long comJuros = nova.apply("JUROS " + s, LocalDate.of(2020, 5, 10));
+        pagamentos.registrar(comJuros, new com.chaveiro.model.Pagamento(null, comJuros, LocalDate.of(2020, 5, 12),
+                new BigDecimal("110.00"), null, null, null, null));
+        // venceu em 2019 e foi pago em 2020: conta como pago em 2020
+        long anoAnterior = nova.apply("ANO ANTERIOR " + s, LocalDate.of(2019, 12, 28));
+        pagamentos.registrar(anoAnterior, new com.chaveiro.model.Pagamento(null, anoAnterior, LocalDate.of(2020, 1, 5),
+                new BigDecimal("100.00"), null, null, null, null));
+        // pendente e vencida em 2020: entra no TOTAL EM ATRASO e na lista
+        nova.apply("ATRASADA " + s, LocalDate.of(2020, 3, 1));
+
+        mvc.perform(get("/api/dashboard/resumo").param("de", "2020-01-01").param("ate", "2020-12-31")
+                        .header("X-FinDesk-Token", TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalPagoCentavos").value(21000))
+                .andExpect(jsonPath("$.quantidadePagas").value(2))
+                .andExpect(jsonPath("$.porMes[?(@.mes == '2020-01')].totalPagoCentavos").value(contains(10000)))
+                .andExpect(jsonPath("$.porMes[?(@.mes == '2020-05')].totalPagoCentavos").value(contains(11000)))
+                .andExpect(jsonPath("$.vencidasCentavos").value(10000))
+                .andExpect(jsonPath("$.atrasadas[0].nomeEmpresa").value("ATRASADA " + s))
+                .andExpect(jsonPath("$.atrasadas.length()").value(1));
     }
 }

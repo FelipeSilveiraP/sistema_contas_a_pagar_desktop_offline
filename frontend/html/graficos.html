@@ -32,7 +32,7 @@
 <section class="grid grid-cols-1 md:grid-cols-3 gap-5">
 <div class="bg-white border-2 border-black p-5 sm:p-6 flex flex-col justify-between">
 <div class="flex items-center justify-between gap-2 mb-3">
-<span class="text-xs sm:text-sm font-bold uppercase tracking-wider text-black">TOTAL PAGO NO MÊS</span>
+<span class="text-xs sm:text-sm font-bold uppercase tracking-wider text-black" id="kpiPagoTitulo">TOTAL PAGO NO MÊS</span>
 <span class="px-2.5 py-1 bg-[#00FF66] text-black border-2 border-black text-xs font-bold uppercase tracking-wider">QUITADO</span>
 </div>
 <div class="text-3xl sm:text-4xl font-bold text-[#006c46]" id="kpiPago">R$ 0,00</div>
@@ -62,6 +62,7 @@
 <span class="material-symbols-outlined text-[#ba1a1a] text-[18px]">error</span>
 <span id="kpiVencidasSub">0 TÍTULOS EM ATRASO</span>
 </div>
+<ul class="mt-3 flex flex-col gap-1.5 font-mono text-xs font-bold" id="kpiVencidasLista" aria-label="Contas em atraso"></ul>
 </div>
 </section>
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">

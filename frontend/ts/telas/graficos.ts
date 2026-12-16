@@ -1,6 +1,8 @@
 import { buscarStatus, buscarResumo, ResumoDashboard } from "../api";
 import { montarNavbar } from "../navbar";
-import { formatarMoedaBR } from "../mascaras";
+import { formatarDataBR, formatarMoedaBR } from "../mascaras";
+import { pedirAbertura } from "../abrir-registro";
+import { irPara } from "../navegacao";
 import { isoLocal } from "../filtros";
 import { imprimirRelatorio } from "../impressao";
 
@@ -21,7 +23,7 @@ function limites(): { de: string; ate: string } {
   return { de: isoLocal(inicio), ate: isoLocal(new Date(ano, mes + 1, 0)) };
 }
 
-/** Os 6 meses ate o mes atual (o fluxo mensal nao depende do periodo escolhido). */
+/** Os 6 meses ate o mes atual (o fluxo mensal nao depende do periodo escolhido). Pago = pela data do pagamento. */
 function seisMeses(): { de: string; ate: string; meses: string[] } {
   const hoje = new Date();
   const meses: string[] = [];
@@ -39,13 +41,52 @@ function plural(n: number, singular: string, pluralTexto: string): string {
   return `${n} ${n === 1 ? singular : pluralTexto}`;
 }
 
+const NOME_PERIODO = { mes: "NO MÊS", trimestre: "NO TRIMESTRE", ano: "NO ANO" } as const;
+
 function renderKpis(resumo: ResumoDashboard): void {
+  el("kpiPagoTitulo").textContent = `TOTAL PAGO ${NOME_PERIODO[periodo]}`;
   el("kpiPago").textContent = moeda(resumo.totalPagoCentavos);
   el("kpiVencer").textContent = moeda(resumo.aVencerCentavos);
   el("kpiVencidas").textContent = moeda(resumo.vencidasCentavos);
-  el("kpiPagoSub").textContent = `${plural(resumo.quantidadePagas, "conta paga", "contas pagas")} no período`;
+  // PAGO = valor pago de verdade, pela DATA DO PAGAMENTO (bate com a tela PAGOS no mesmo periodo)
+  el("kpiPagoSub").textContent = `${plural(resumo.quantidadePagas, "pagamento feito", "pagamentos feitos")} no período (valor pago)`;
   el("kpiVencerSub").textContent = `${plural(resumo.quantidadePendentes, "conta pendente", "contas pendentes")} no período`;
-  el("kpiVencidasSub").textContent = "Títulos pendentes com vencimento já passado";
+  const atrasadas = resumo.atrasadas ?? [];
+  el("kpiVencidasSub").textContent = atrasadas.length
+    ? `${plural(atrasadas.length, "conta pendente vencida", "contas pendentes vencidas")}:`
+    : "Nenhuma conta pendente vencida no período";
+  renderAtrasadas(atrasadas);
+}
+
+/** Quais contas formam o TOTAL EM ATRASO; clicar abre a conta no Controle para pagar ou corrigir. */
+function renderAtrasadas(atrasadas: NonNullable<ResumoDashboard["atrasadas"]>): void {
+  const lista = el("kpiVencidasLista");
+  const itens = atrasadas.slice(0, 6).map((a) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "w-full flex justify-between gap-2 text-left px-2 py-1 border-2 border-black bg-[#fff1ef] hover:bg-[#FFE600]";
+    b.title = "Abrir esta conta no Controle";
+    const nome = document.createElement("span");
+    nome.className = "truncate";
+    nome.textContent = `${formatarDataBR(a.vencimento)} · ${a.nomeEmpresa}`;
+    const valor = document.createElement("span");
+    valor.className = "shrink-0";
+    valor.textContent = moeda(Math.round(a.valor * 100));
+    b.append(nome, valor);
+    b.addEventListener("click", () => {
+      pedirAbertura("conta", a.id);
+      void irPara("todas-as-contas");
+    });
+    li.appendChild(b);
+    return li;
+  });
+  if (atrasadas.length > 6) {
+    const mais = document.createElement("li");
+    mais.textContent = `+ ${atrasadas.length - 6} mais (veja em CONTROLE → ATRASADOS)`;
+    itens.push(mais);
+  }
+  lista.replaceChildren(...itens);
 }
 
 function barra(centavos: number, maximo: number, cor: string, rotulo: string): HTMLDivElement {

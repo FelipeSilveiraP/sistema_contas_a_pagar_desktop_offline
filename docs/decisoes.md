@@ -303,3 +303,7 @@ A ordem de autoridade das fontes é: **design** = Stitch (`docs/stitch/`), **req
 
 ## 2026-12-11 — Aviso do Menu mostra TODAS as contas atrasadas não pagas
 - Regra do VBA mostrava só atrasadas de 1 a 15 dias: uma conta de 25/11 não paga sumiu do aviso em 11/12. Agora toda conta PENDENTE vencida aparece (atrasada primeiro) até ser paga; a vencer continua de hoje até 10 dias (`DashboardController.alertas`).
+
+## 2026-12-16 — Gráficos: TOTAL PAGO bate com a tela PAGOS; EM ATRASO mostra quais contas
+- O TOTAL PAGO dos Gráficos somava o VALOR DO BOLETO das contas pagas com VENCIMENTO no período; a tela PAGOS soma o VALOR PAGO (com juros/desconto) de todos os pagamentos. Agora o Gráficos usa os pagamentos: valor pago, no mês da DATA DO PAGAMENTO (também no fluxo mensal). Título acompanha o período (NO MÊS / NO TRIMESTRE / NO ANO). Na tela PAGOS o total diz "(TODOS OS PAGAMENTOS)".
+- TOTAL EM ATRASO lista as contas que formam o valor (até 6; clicar abre no Controle): em "este ano" ele inclui atrasos de antes dos 6 meses do fluxo mensal, que antes ficavam invisíveis. `Resumo.atrasadas` no `/api/dashboard/resumo`.

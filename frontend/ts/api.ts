@@ -318,6 +318,8 @@ export interface ResumoDashboard {
   quantidadePagas: number;
   quantidadePendentes: number;
   maioresFornecedores: { nomeEmpresa: string; totalCentavos: number; quantidade: number }[];
+  /** contas que formam o TOTAL EM ATRASO (mais antigas primeiro) */
+  atrasadas?: AlertaContaDados[];
 }
 
 export interface AlertaContaDados {
