@@ -38,6 +38,12 @@ class ContaServiceTest {
                 new Empresa(null, null, "Auto Posto Central", null, null, null, List.of())).id();
     }
 
+    /** Conta sem empresa emissora (a empresa so pelo nome digitado). */
+    private Conta contaSoNome(String nomeEmpresa, String valor, String vencimento, String doc) {
+        return new Conta(null, nomeEmpresa, null, null, "Balcão 01", "PJ", "boleto",
+                "Aluguel", doc, new BigDecimal(valor), LocalDate.parse(vencimento), false, null, true, null, "PENDENTE");
+    }
+
     private Conta conta(String nomeEmpresa, String valor, String vencimento, String doc) {
         return new Conta(null, nomeEmpresa, idEmpresa, null, "Balcão 01", "PJ", "boleto",
                 "Aluguel", doc, new BigDecimal(valor), LocalDate.parse(vencimento), false, null, true, null, "PENDENTE");
@@ -111,67 +117,63 @@ class ContaServiceTest {
         assertThat(service.buscarAnexoPdf(criada.id())).isEqualTo(pdfValido);
     }
 
-    @Test
-    void deveDetectarDuplicataPorDocumentoIdenticoNaoVazio() {
-        service.cadastrar(conta("Auto Posto Central", "100.00", "2026-12-10", "DOC-77"), null, false);
+    // ---------- duplicidade: regra de mercado (fornecedor + valor/documento + data), 2026-12-24 ----------
 
-        assertThatThrownBy(() -> service.cadastrar(
-                conta("Outro Fornecedor", "999.99", "2026-12-28", "doc-77"), null, false))
+    @Test
+    void casoDaLojaMesmaEmpresaMesmoValorOutroMesNaoEDuplicata() {
+        // boleto de 15/1 ja cadastrado; o de 15/2 (mesma empresa, mesmo valor, mesmo documento) e OUTRA conta
+        service.cadastrar(conta("Stam", "1056.49", "2027-01-15", "NF 123"), null, false);
+
+        Conta fevereiro = service.cadastrar(conta("Stam", "1056.49", "2027-02-15", "NF 123"), null, false);
+        assertThat(fevereiro.id()).isNotNull();
+    }
+
+    @Test
+    void mesmaEmpresaMesmoValorMesmaDataEDuplicata() {
+        service.cadastrar(contaSoNome("Stam Ltda.", "1056.49", "2027-01-15", null), null, false);
+
+        // "STAM" = "Stam Ltda." (sem acento/pontuacao/LTDA); vencimento a ate 3 dias
+        assertThatThrownBy(() -> service.cadastrar(contaSoNome("STAM", "1056.49", "2027-01-17", null), null, false))
                 .isInstanceOf(PossivelDuplicataException.class);
     }
 
     @Test
-    void naoDeveCompararDuplicidadesDeMesesDiferentes() {
-        service.cadastrar(conta("Auto Posto Central", "100.00", "2026-12-10", "DOC-MES"), null, false);
+    void mesmaEmpresaMesmoDocumentoValorCorrigidoEDuplicata() {
+        service.cadastrar(conta("Auto Posto Central", "200.00", "2027-03-10", "DOC-77"), null, false);
 
-        Conta outroMes = service.cadastrar(
-                conta("Auto Posto Central", "100.00", "2027-01-10", "DOC-MES"), null, false);
-        assertThat(outroMes.id()).isNotNull();
-    }
-
-    @Test
-    void deveDetectarDuplicataPorNomeParecidoEVencimentoProximo() {
-        service.cadastrar(conta("Auto Posto Central", "200.00", "2026-12-10", "A1"), null, false);
-
-        assertThatThrownBy(() -> service.cadastrar(
-                conta("auto posto central ltda", "555.55", "2026-12-13", "B2"), null, false))
+        // mesma nota digitada de novo com o valor errado: o documento entrega
+        assertThatThrownBy(() -> service.cadastrar(conta("Auto Posto Central", "250.00", "2027-03-10", "doc 77"), null, false))
                 .isInstanceOf(PossivelDuplicataException.class);
     }
 
     @Test
-    void mesmaEmpresaMesmoValorEmOutroDiaEOutroBoleto() {
-        // caso da loja (2026-11-25): STAM dia 29 ja cadastrada; outro boleto da STAM, mesmo valor, dia 12
-        service.cadastrar(conta("Stam", "1056.49", "2026-12-29", null), null, false);
+    void mesmoDocumentoEValorComNomeDiferenteEDuplicata() {
+        service.cadastrar(conta("Auto Posto Central", "300.00", "2027-04-10", "8899"), null, false);
 
-        Conta outroBoleto = service.cadastrar(conta("Stam", "1056.49", "2026-12-12", null), null, false);
-        assertThat(outroBoleto.id()).isNotNull();
+        assertThatThrownBy(() -> service.cadastrar(contaSoNome("Posto Central", "300.00", "2027-04-11", "8899"), null, false))
+                .isInstanceOf(PossivelDuplicataException.class);
     }
 
     @Test
-    void limitesDaRegraDeDuplicidade() {
-        service.cadastrar(conta("Auto Posto Central", "200.00", "2026-12-10", "A1"), null, false);
+    void naoEDuplicata() {
+        service.cadastrar(conta("Auto Posto Central", "200.00", "2027-05-10", "A1"), null, false);
 
-        // ate 3 dias de distancia: pergunta (qualquer valor)
-        assertThatThrownBy(() -> service.cadastrar(
-                conta("Auto Posto Central", "999.99", "2026-12-13", null), null, false))
-                .isInstanceOf(PossivelDuplicataException.class);
-        assertThatThrownBy(() -> service.cadastrar(
-                conta("Auto Posto Central", "200.00", "2026-12-07", null), null, false))
-                .isInstanceOf(PossivelDuplicataException.class);
-
-        // 4 dias ou mais: outro boleto, grava direto
-        Conta distinta = service.cadastrar(
-                conta("Auto Posto Central", "200.00", "2026-12-14", null), null, false);
-        assertThat(distinta.id()).isNotNull();
+        // mesma empresa e data, VALOR e documento diferentes: outro boleto
+        assertThat(service.cadastrar(conta("Auto Posto Central", "555.55", "2027-05-10", "B2"), null, false).id()).isNotNull();
+        // mesma empresa e valor, 4 dias depois: outro boleto
+        assertThat(service.cadastrar(conta("Auto Posto Central", "200.00", "2027-05-14", null), null, false).id()).isNotNull();
+        // nome so PARECIDO (um contem o outro), sem o mesmo cadastro: nao e a mesma empresa
+        service.cadastrar(contaSoNome("Posto Sul", "300.00", "2027-06-10", null), null, false);
+        assertThat(service.cadastrar(contaSoNome("Posto Sul Norte", "300.00", "2027-06-10", null), null, false).id()).isNotNull();
+        // outra empresa, mesma data e valor
+        assertThat(service.cadastrar(contaSoNome("Padaria Nova Aurora", "300.00", "2027-06-10", null), null, false).id()).isNotNull();
     }
 
     @Test
-    void naoDeveConsiderarDuplicataSemDocumentoQuandoDemaisCamposDiferem() {
-        service.cadastrar(conta("Auto Posto Central", "100.00", "2026-12-10", null), null, false);
-
-        Conta segunda = service.cadastrar(
-                conta("Padaria Nova Aurora", "900.00", "2026-12-28", null), null, false);
-        assertThat(segunda.id()).isNotNull();
+    void chaveDaEmpresaPadronizaONome() {
+        assertThat(ContaService.chaveEmpresa("Stam Ltda.")).isEqualTo(ContaService.chaveEmpresa("STAM"));
+        assertThat(ContaService.chaveEmpresa("Silca do Brasil S/A")).isEqualTo("SILCA DO BRASIL");
+        assertThat(ContaService.chaveEmpresa("Enel  Distribuição")).isEqualTo("ENEL DISTRIBUICAO");
     }
 
     @Test

@@ -217,46 +217,30 @@ class BoletoRecorrenteServiceTest {
     }
 
     @Test
-    void contaQueJaEstaNasRecorrentesEAvisadaComAContaDoMes() throws Exception {
+    void contaIgualAGeradaPelaRecorrenteAvisaQueEstaNasRecorrentes() throws Exception {
         service.cadastrar(recorrente(10, "MENSAL"));
         Conta gerada = contas.listar(null).get(0);
         ContaService contaService = new ContaService(contas);
-        // nome parecido ("ALUGUEL" esta dentro de "ALUGUEL DO GALPAO") e vencimento 2 dias depois do dia da fixa
-        assertThatThrownBy(() -> contaService.cadastrar(contaNova("aluguel", gerada.vencimento().withDayOfMonth(12).toString()), null, false))
+        // a mesma conta do mes, digitada a mao (mesma empresa, mesmo valor, 1 dia de diferenca)
+        assertThatThrownBy(() -> contaService.cadastrar(contaNova("Aluguel do Galpão", gerada.vencimento().plusDays(1).toString()), null, false))
                 .isInstanceOfSatisfying(PossivelDuplicataException.class, e -> {
                     assertThat(e.getRecorrente()).isNotNull();
                     assertThat(e.getRecorrente().dia()).isEqualTo(10);
-                    assertThat(e.getExistente()).isNotNull();
                     assertThat(e.getExistente().id()).isEqualTo(gerada.id());
                 });
-    }
-
-    @Test
-    void recorrenteSemContaNoMesTambemBloqueiaEForcarInsere() throws Exception {
-        service.cadastrar(recorrente(10, "MENSAL"));
-        ContaService contaService = new ContaService(contas);
-        Conta distante = contaNova("ALUGUEL DO GALPÃO", "2040-01-10");
-        assertThatThrownBy(() -> contaService.cadastrar(distante, null, false))
-                .isInstanceOfSatisfying(PossivelDuplicataException.class, e -> {
-                    assertThat(e.getRecorrente()).isNotNull();
-                    assertThat(e.getExistente()).isNull();
-                });
         // "quer realmente ter uma duplicata?" -> SIM: grava
-        assertThat(contaService.cadastrar(distante, null, true).id()).isNotNull();
+        assertThat(contaService.cadastrar(contaNova("Aluguel do Galpão", gerada.vencimento().plusDays(1).toString()), null, true).id()).isNotNull();
     }
 
     @Test
-    void outroBoletoDaMesmaEmpresaEmOutroDiaNaoBloqueia() throws Exception {
+    void recorrenteNaoBloqueiaContaDeOutroMesNemNomeParecido() throws Exception {
         service.cadastrar(recorrente(10, "MENSAL"));
         ContaService contaService = new ContaService(contas);
-        // fixa no dia 10; boleto extra da mesma empresa, mesmo valor, dia 25
-        assertThat(contaService.cadastrar(contaNova("ALUGUEL DO GALPÃO", "2040-01-25"), null, false).id()).isNotNull();
-    }
-
-    @Test
-    void contaComNomeDiferenteDaRecorrenteNaoBloqueia() throws Exception {
-        service.cadastrar(recorrente(10, "MENSAL"));
-        ContaService contaService = new ContaService(contas);
-        assertThat(contaService.cadastrar(contaNova("ENERGIA CEMIG", "2040-01-10"), null, false).id()).isNotNull();
+        // a fixa e do dia 10, mas em 2040 ainda nao ha conta gerada: nao e duplicata de nada
+        assertThat(contaService.cadastrar(contaNova("ALUGUEL DO GALPÃO", "2040-01-10"), null, false).id()).isNotNull();
+        // nome so parecido ("ALUGUEL" dentro de "ALUGUEL DO GALPAO") com outro valor
+        Conta gerada = contas.listar(null).stream().filter(c -> c.nomeEmpresa().startsWith("ALUGUEL DO")).findFirst().orElseThrow();
+        assertThat(contaService.cadastrar(new Conta(null, "ALUGUEL", null, null, "Gerência", "PJ", "boleto", null, null,
+                new BigDecimal("80.00"), gerada.vencimento(), false, null, true, null, "PENDENTE"), null, false).id()).isNotNull();
     }
 }

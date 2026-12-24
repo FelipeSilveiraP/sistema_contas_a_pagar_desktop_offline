@@ -4,8 +4,6 @@ import com.chaveiro.model.Conta;
 import com.chaveiro.repository.ContaRepository;
 import java.math.BigDecimal;
 import java.sql.SQLException;
-import java.time.LocalDate;
-import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -98,16 +96,11 @@ public class ContaService {
         try {
             if (!forcar) {
                 Conta duplicata = buscarPossivelDuplicata(normalizado);
-                // filtro forte (pedido do usuario, 2026-11-24): conta que ja e uma conta FIXA
-                // (recorrente) tambem e duplicata, mesmo que a deste mes ainda nao exista
-                ContaRepository.RecorrenteResumo recorrente = buscarRecorrenteParecida(normalizado);
-                if (duplicata == null && recorrente != null) {
-                    duplicata = repository.contaDaRecorrenteNoMes(recorrente.id(), YearMonth.from(normalizado.vencimento()))
-                            .orElse(null);
-                }
-                if (duplicata != null || recorrente != null) {
+                if (duplicata != null) {
+                    // a conta igual veio de uma conta FIXA? o aviso diz "ja esta nas recorrentes"
+                    ContaRepository.RecorrenteResumo recorrente = repository.recorrenteDaConta(duplicata.id()).orElse(null);
                     log.info("possivel duplicidade detectada: conta existente id={} recorrente id={}",
-                            duplicata == null ? null : duplicata.id(), recorrente == null ? null : recorrente.id());
+                            duplicata.id(), recorrente == null ? null : recorrente.id());
                     throw new PossivelDuplicataException(duplicata, recorrente);
                 }
             }
@@ -160,10 +153,6 @@ public class ContaService {
     Conta buscarPossivelDuplicata(Conta nova) {
         try {
             for (Conta existente : repository.listar(null)) {
-                // Fiel ao VBA: comparacao apenas dentro do MES do vencimento.
-                if (!YearMonth.from(existente.vencimento()).equals(YearMonth.from(nova.vencimento()))) {
-                    continue;
-                }
                 if (possivelDuplicata(existente, nova)) {
                     return existente;
                 }
@@ -176,53 +165,50 @@ public class ContaService {
     }
 
     /**
-     * Conta FIXA ativa igual a conta nova: mesmo documento (nao vazio), ou nome de empresa
-     * parecido (um contem o outro) E vencimento ate 3 dias do dia da conta fixa. Outro boleto
-     * da mesma empresa em outro dia do mes nao e barrado.
-     */
-    ContaRepository.RecorrenteResumo buscarRecorrenteParecida(Conta nova) throws SQLException {
-        LocalDate venc = nova.vencimento();
-        for (ContaRepository.RecorrenteResumo r : repository.recorrentesAtivas()) {
-            // dia da conta fixa neste mes (dia 31 em fevereiro vira o ultimo dia, como na geracao)
-            LocalDate diaDaFixa = venc.withDayOfMonth(Math.min(r.dia(), venc.lengthOfMonth()));
-            boolean diaPerto = Math.abs(ChronoUnit.DAYS.between(diaDaFixa, venc)) <= JANELA_DIAS_DUPLICATA;
-            if (mesmoDocumento(r.numeroDocumento(), nova.numeroDocumento())
-                    || (nomesParecidos(r.nomeEmpresa(), nova.nomeEmpresa()) && diaPerto)) {
-                return r;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Possivel duplicata, entre contas do mesmo mes: documento identico (nao vazio), OU nome de
-     * empresa parecido E vencimento em ate 3 dias. (O VBA tambem marcava "valor com diferenca
-     * de ate R$ 150", o que travava o segundo boleto da mesma empresa: removido em 2026-11-25.)
+     * Duplicata = a MESMA conta lancada duas vezes (regra de mercado de contas a pagar — SAP,
+     * Oracle: fornecedor + valor/documento + data). Pedido do usuario, 2026-12-24: um boleto
+     * de 15/2 da mesma empresa e mesmo valor de um de 15/1 era barrado; e outro mes, outra conta.
+     * <p>So e possivel duplicata quando o VENCIMENTO esta a ate 3 dias E:
+     * <ul>
+     *   <li>mesma empresa (nome igual, sem acento/pontuacao/LTDA..., ou o mesmo cadastro) com o
+     *       mesmo VALOR ou o mesmo NUMERO DO DOCUMENTO; ou</li>
+     *   <li>mesmo numero do documento e mesmo valor (empresa digitada de outro jeito).</li>
+     * </ul>
+     * Nome so "parecido", dia do mes da conta fixa e valor parecido NAO contam mais.
      */
     static boolean possivelDuplicata(Conta existente, Conta nova) {
-        if (mesmoDocumento(existente.numeroDocumento(), nova.numeroDocumento())) {
-            return true;
+        if (existente.vencimento() == null || nova.vencimento() == null) {
+            return false;
         }
-        return nomesParecidos(existente.nomeEmpresa(), nova.nomeEmpresa())
-                && Math.abs(ChronoUnit.DAYS.between(existente.vencimento(), nova.vencimento())) <= JANELA_DIAS_DUPLICATA;
+        boolean perto = Math.abs(ChronoUnit.DAYS.between(existente.vencimento(), nova.vencimento())) <= JANELA_DIAS_DUPLICATA;
+        if (!perto) {
+            return false;
+        }
+        boolean mesmoValor = existente.valor() != null && nova.valor() != null && existente.valor().compareTo(nova.valor()) == 0;
+        boolean mesmoDoc = mesmoDocumento(existente.numeroDocumento(), nova.numeroDocumento());
+        return (mesmaEmpresa(existente, nova) && (mesmoValor || mesmoDoc)) || (mesmoDoc && mesmoValor);
     }
 
     private static boolean mesmoDocumento(String a, String b) {
-        String da = a == null ? "" : a.trim();
-        String db = b == null ? "" : b.trim();
+        String da = a == null ? "" : a.replaceAll("[^0-9A-Za-z]", "");
+        String db = b == null ? "" : b.replaceAll("[^0-9A-Za-z]", "");
         return !da.isEmpty() && da.equalsIgnoreCase(db);
     }
 
-    private static boolean nomesParecidos(String a, String b) {
-        if (a == null || b == null) {
-            return false;
+    /** Mesmo cadastro de empresa, ou o mesmo nome depois de padronizar ("Stam Ltda." = "STAM"). */
+    static boolean mesmaEmpresa(Conta a, Conta b) {
+        if (a.idEmpresa() != null && a.idEmpresa().equals(b.idEmpresa())) {
+            return true;
         }
-        String na = a.trim().toLowerCase();
-        String nb = b.trim().toLowerCase();
-        if (na.isEmpty() || nb.isEmpty()) {
-            return false;
-        }
-        return na.contains(nb) || nb.contains(na);
+        String na = chaveEmpresa(a.nomeEmpresa());
+        return !na.isEmpty() && na.equals(chaveEmpresa(b.nomeEmpresa()));
+    }
+
+    /** Nome da empresa padronizado: sem acento, pontuacao, espacos extras e LTDA/ME/EPP/EIRELI/SA. */
+    static String chaveEmpresa(String nome) {
+        String n = java.text.Normalizer.normalize(nome == null ? "" : nome, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]+", " ").trim();
+        return n.replaceAll("(\\s(LTDA|ME|EPP|EIRELI|S\\s?A|CIA))+$", "").trim();
     }
 
     private static Conta normalizar(Conta dados, Long id) {

@@ -1373,7 +1373,7 @@ async function executar() {
     await js(`document.getElementById('company_name').value + ' | ' + document.getElementById('issuer_company').value`));
   await js("document.getElementById('issuer_company').value = ''");
   await js(`(() => {
-    document.getElementById('due_date').value = '28/12/2026';
+    document.getElementById('due_date').value = '21/12/2026';
     document.getElementById('company_name').value = 'IC EMPRESA ${sufixoIc}';
     const pg = document.getElementById('payer_responsible'); pg.value = [...pg.options].find((o) => o.value && !o.disabled)?.value ?? '';
     const el = document.getElementById('total_amount');
@@ -1418,7 +1418,7 @@ async function executar() {
   await prepararPagina();
   await esperarPredicado(`document.body.dataset.listasCarregadas === 'true'`, 10000);
   await js(`(() => {
-    document.getElementById('due_date').value = '28/12/2026';
+    document.getElementById('due_date').value = '21/12/2026';
     document.getElementById('company_name').value = 'IC EMPRESA ${sufixoIc}';
     const pg = document.getElementById('payer_responsible'); pg.value = [...pg.options].find((o) => o.value && !o.disabled)?.value ?? '';
     const el = document.getElementById('total_amount');

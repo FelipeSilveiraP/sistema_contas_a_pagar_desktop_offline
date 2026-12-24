@@ -307,3 +307,9 @@ A ordem de autoridade das fontes é: **design** = Stitch (`docs/stitch/`), **req
 ## 2026-12-16 — Gráficos: TOTAL PAGO bate com a tela PAGOS; EM ATRASO mostra quais contas
 - O TOTAL PAGO dos Gráficos somava o VALOR DO BOLETO das contas pagas com VENCIMENTO no período; a tela PAGOS soma o VALOR PAGO (com juros/desconto) de todos os pagamentos. Agora o Gráficos usa os pagamentos: valor pago, no mês da DATA DO PAGAMENTO (também no fluxo mensal). Título acompanha o período (NO MÊS / NO TRIMESTRE / NO ANO). Na tela PAGOS o total diz "(TODOS OS PAGAMENTOS)".
 - TOTAL EM ATRASO lista as contas que formam o valor (até 6; clicar abre no Controle): em "este ano" ele inclui atrasos de antes dos 6 meses do fluxo mensal, que antes ficavam invisíveis. `Resumo.atrasadas` no `/api/dashboard/resumo`.
+
+## 2026-12-24 — Duplicidade pela regra de mercado (fornecedor + valor/documento + data)
+- Caso da loja: boleto de 15/2 (mesma empresa e valor de um de 15/1) era barrado como duplicata. Causa: a checagem contra CONTAS RECORRENTES usava só nome parecido + o DIA do mês da conta fixa, em qualquer mês.
+- Pesquisa (SAP/Oracle/AP automation: Ramp, Stampli, Docsumo, Stripe): duplicata = mesmo fornecedor + mesmo valor/nº do documento + mesma data (janela curta); padronizar o nome do fornecedor antes de comparar.
+- Regra nova (`ContaService.possivelDuplicata`), contra TODAS as contas: vencimento a até 3 dias E [mesma empresa (mesmo cadastro, ou nome igual sem acento/pontuação/LTDA/ME/EPP/EIRELI/SA) com o mesmo VALOR ou o mesmo DOCUMENTO] OU [mesmo documento + mesmo valor]. Nome só "parecido", dia do mês da recorrente e valor parecido não contam mais.
+- Recorrentes: se a conta igual encontrada foi gerada por uma conta fixa, o pop-up diz "já foi gerada pela conta recorrente" (`ContaRepository.recorrenteDaConta`); a checagem separada por nome/dia foi removida.

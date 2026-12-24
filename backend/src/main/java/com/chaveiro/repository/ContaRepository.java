@@ -55,34 +55,16 @@ public class ContaRepository {
                                    String periodicidade) {
     }
 
-    public List<RecorrenteResumo> recorrentesAtivas() throws SQLException {
+    /** A conta fixa (recorrente) que gerou esta conta, se foi gerada por uma. */
+    public Optional<RecorrenteResumo> recorrenteDaConta(long idConta) throws SQLException {
         try (Connection conn = conexao.getConnection();
-             PreparedStatement st = conn.prepareStatement("SELECT id_recorrente, nome_empresa, numero_documento, valor_centavos,"
-                     + " dia, periodicidade FROM boletos_recorrentes WHERE ativo = 1 ORDER BY id_recorrente");
-             ResultSet rs = st.executeQuery()) {
-            List<RecorrenteResumo> lista = new ArrayList<>();
-            while (rs.next()) {
-                lista.add(new RecorrenteResumo(rs.getLong(1), rs.getString(2), rs.getString(3),
-                        BigDecimal.valueOf(rs.getLong(4), 2), rs.getInt(5), rs.getString(6)));
-            }
-            return lista;
-        }
-    }
-
-    /** Conta gerada pela recorrente no mes (a de vencimento mais perto do dia 1, se houver mais de uma). */
-    public Optional<Conta> contaDaRecorrenteNoMes(long idRecorrente, YearMonth mes) throws SQLException {
-        try (Connection conn = conexao.getConnection();
-             PreparedStatement st = conn.prepareStatement("SELECT id_conta FROM contas_a_pagar WHERE id_recorrente = ?"
-                     + " AND vencimento BETWEEN ? AND ? ORDER BY vencimento LIMIT 1")) {
-            st.setLong(1, idRecorrente);
-            st.setString(2, mes.atDay(1).toString());
-            st.setString(3, mes.atEndOfMonth().toString());
+             PreparedStatement st = conn.prepareStatement("SELECT r.id_recorrente, r.nome_empresa, r.numero_documento,"
+                     + " r.valor_centavos, r.dia, r.periodicidade FROM contas_a_pagar c"
+                     + " JOIN boletos_recorrentes r ON r.id_recorrente = c.id_recorrente WHERE c.id_conta = ?")) {
+            st.setLong(1, idConta);
             try (ResultSet rs = st.executeQuery()) {
-                if (!rs.next()) {
-                    return Optional.empty();
-                }
-                long id = rs.getLong(1);
-                return buscarPorId(id);
+                return rs.next() ? Optional.of(new RecorrenteResumo(rs.getLong(1), rs.getString(2), rs.getString(3),
+                        BigDecimal.valueOf(rs.getLong(4), 2), rs.getInt(5), rs.getString(6))) : Optional.empty();
             }
         }
     }
